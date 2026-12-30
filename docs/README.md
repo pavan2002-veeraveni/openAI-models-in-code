@@ -8,6 +8,7 @@ Complete technical documentation for **Model Lab — OpenAI Models Assessment Co
 
 | Document | Purpose |
 | --- | --- |
+| [PROJECT-DOCUMENT.md](PROJECT-DOCUMENT.md) | **Single comprehensive assessor-ready project report** (overview, requirements audit, design, architecture, API, guardrails, testing, results, ~300-word reflection, and submission checklist) |
 | [01-codebase-structure.md](01-codebase-structure.md) | Repository layout, tech stack, dependencies, and module-by-module file responsibilities |
 | [02-system-design.md](02-system-design.md) | Architecture & workflow diagrams, API contracts, SQLite/JSONL schemas, and security design |
 | [03-implementation.md](03-implementation.md) | Implementation details for Tasks 1–5, all 6 guardrails, frontend console, and configuration env vars |
