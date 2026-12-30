@@ -54,8 +54,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     LOG_LEVEL=INFO \
     CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000
 
-RUN groupadd --system --gid 10001 appuser \
-    && useradd --system --uid 10001 --gid 10001 --create-home --home-dir /home/appuser appuser \
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/appuser --shell /usr/sbin/nologin appuser \
     && mkdir -p /app/backend /app/frontend /app/data \
     && chown -R appuser:appuser /app
 

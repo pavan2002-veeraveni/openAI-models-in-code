@@ -16,10 +16,9 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from openai import APITimeoutError
-
 from app import core
 from app import main as app_main
+from openai import APITimeoutError
 
 
 def _capture_guardrail_logs(tmp: Path) -> list[dict]:
@@ -29,7 +28,7 @@ def _capture_guardrail_logs(tmp: Path) -> list[dict]:
         def emit(self, record: logging.LogRecord) -> None:
             try:
                 records.append(json.loads(record.getMessage()))
-            except Exception:
+            except json.JSONDecodeError:
                 records.append({"event": "raw", "message": record.getMessage()})
 
     handler = ListHandler()

@@ -159,6 +159,23 @@ export default function App() {
 
   const body = () => ({ prompt, model, temperature, top_p: topP, max_tokens: maxTokens, mock });
   const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+  const extractDetail = (data: unknown, fallback: string): string => {
+    if (!data || typeof data !== 'object' || !('detail' in data)) return fallback;
+    const detail = (data as { detail: unknown }).detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      const msgs = detail.map((item) => {
+        if (item && typeof item === 'object' && 'msg' in item) {
+          const rec = item as { loc?: unknown[]; msg?: string };
+          const where = Array.isArray(rec.loc) ? `${rec.loc.slice(1).join('.')}: ` : '';
+          return `${where}${rec.msg ?? 'invalid input'}`;
+        }
+        return String(item);
+      });
+      if (msgs.length) return msgs.join('; ');
+    }
+    return fallback;
+  };
 
   async function run() {
     setBusy(true);
@@ -171,7 +188,7 @@ export default function App() {
         body: JSON.stringify(body()),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.detail || 'Request failed');
+      if (!r.ok) throw Error(extractDetail(d, 'Request failed'));
       const modeTag = d.is_mock ? 'MOCK' : 'LIVE';
       setAnswer(
         `${d.text}\n\n— [${modeTag}] ${d.model} · ${d.duration_ms} ms · ${d.input_tokens ?? '?'}/${d.output_tokens ?? '?'} tokens · ${d.estimated_cost == null ? 'cost unknown' : `$${d.estimated_cost}`} · validation: ${d.validation_status ?? 'valid'}`
@@ -194,7 +211,7 @@ export default function App() {
         body: JSON.stringify({ model, temperature, top_p: topP, max_tokens: maxTokens, mock }),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.detail || 'Experiment failed');
+      if (!r.ok) throw Error(extractDetail(d, 'Experiment failed'));
       setExperiment(d as ExperimentResponse);
     } catch (e: unknown) {
       setError(errorMessage(e));
@@ -214,7 +231,7 @@ export default function App() {
         body: JSON.stringify({ temperature, top_p: topP, max_tokens: maxTokens, mock }),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.detail || 'Parameter sweep failed');
+      if (!r.ok) throw Error(extractDetail(d, 'Parameter sweep failed'));
       setSweep(d as SweepResponse);
     } catch (e: unknown) {
       setError(errorMessage(e));
@@ -234,7 +251,7 @@ export default function App() {
         body: JSON.stringify({ temperature, top_p: topP, max_tokens: maxTokens, mock }),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.detail || 'Policy evaluation failed');
+      if (!r.ok) throw Error(extractDetail(d, 'Policy evaluation failed'));
       setPolicyEval(d as PolicyEvalResponse);
     } catch (e: unknown) {
       setError(errorMessage(e));
@@ -264,7 +281,7 @@ export default function App() {
         let msg = 'Could not start stream';
         try {
           const d = await r.json();
-          if (d?.detail) msg = d.detail;
+          msg = extractDetail(d, msg);
         } catch {
           // keep fallback message
         }

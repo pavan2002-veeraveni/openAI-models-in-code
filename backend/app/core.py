@@ -11,13 +11,21 @@ import threading
 import time
 import uuid
 from collections import deque
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from openai import APIConnectionError, APIStatusError, APITimeoutError, InternalServerError, OpenAI, RateLimitError
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    InternalServerError,
+    OpenAI,
+    RateLimitError,
+)
 
 log = logging.getLogger("assessment")
 
@@ -77,7 +85,7 @@ _CALL_COLUMNS: tuple[tuple[str, str], ...] = (
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def redact_secrets(text: str | None) -> str | None:
@@ -171,15 +179,13 @@ def init_db(path: Path | None = None) -> None:
     target = _resolve_db_path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     col_defs = ", ".join(f"{name} {dtype}" for name, dtype in _CALL_COLUMNS)
-    with _DB_LOCK:
-        with closing(sqlite3.connect(target, timeout=10.0)) as db:
-            with db:
-                db.execute("PRAGMA journal_mode=WAL")
-                db.execute(f"CREATE TABLE IF NOT EXISTS calls ({col_defs})")
-                existing = {row[1] for row in db.execute("PRAGMA table_info(calls)").fetchall()}
-                for name, dtype in _CALL_COLUMNS:
-                    if name not in existing:
-                        db.execute(f"ALTER TABLE calls ADD COLUMN {name} {dtype}")
+    with _DB_LOCK, closing(sqlite3.connect(target, timeout=10.0)) as db, db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute(f"CREATE TABLE IF NOT EXISTS calls ({col_defs})")
+        existing = {row[1] for row in db.execute("PRAGMA table_info(calls)").fetchall()}
+        for name, dtype in _CALL_COLUMNS:
+            if name not in existing:
+                db.execute(f"ALTER TABLE calls ADD COLUMN {name} {dtype}")
 
 
 def token_estimate(text: str) -> int:
@@ -216,30 +222,26 @@ def record_call(
     if safe_record.get("schema_version") is None:
         values[col_names.index("schema_version")] = SCHEMA_VERSION
 
-    with _DB_LOCK:
-        with closing(sqlite3.connect(target_db, timeout=10.0)) as db:
-            with db:
-                db.execute(
-                    f"INSERT OR REPLACE INTO calls ({','.join(col_names)}) VALUES ({placeholders})",
-                    tuple(values),
-                )
+    with _DB_LOCK, closing(sqlite3.connect(target_db, timeout=10.0)) as db, db:
+        db.execute(
+            f"INSERT OR REPLACE INTO calls ({','.join(col_names)}) VALUES ({placeholders})",
+            tuple(values),
+        )
 
     target_ledger.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(safe_record, ensure_ascii=False, separators=(",", ":")) + "\n"
-    with _LEDGER_LOCK:
-        with target_ledger.open("a", encoding="utf-8") as ledger:
-            ledger.write(line)
-            ledger.flush()
+    with _LEDGER_LOCK, target_ledger.open("a", encoding="utf-8") as ledger:
+        ledger.write(line)
+        ledger.flush()
 
 
 def list_calls(limit: int = 100, db_path: Path | None = None) -> list[dict[str, Any]]:
     target_db = _resolve_db_path(db_path)
     init_db(target_db)
     safe_limit = min(max(limit, 1), 500)
-    with _DB_LOCK:
-        with closing(sqlite3.connect(target_db, timeout=10.0)) as db:
-            db.row_factory = sqlite3.Row
-            rows = db.execute("SELECT * FROM calls ORDER BY created_at DESC LIMIT ?", (safe_limit,)).fetchall()
+    with _DB_LOCK, closing(sqlite3.connect(target_db, timeout=10.0)) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute("SELECT * FROM calls ORDER BY created_at DESC LIMIT ?", (safe_limit,)).fetchall()
     out: list[dict[str, Any]] = []
     for row in rows:
         item = dict(row)
@@ -528,8 +530,10 @@ def complete(
                 )
                 raise ValueError("Output failed validation: provider returned no choices.")
             choice = choices[0]
+            message = getattr(choice, "message", None)
+            content = getattr(message, "content", None)
             try:
-                text = validate_output(choice.message.content)
+                text = validate_output(content)
             except ValueError as val_exc:
                 duration_ms = int((time.monotonic() - started) * 1000)
                 emit_event(
@@ -540,7 +544,7 @@ def complete(
                     model=model,
                     attempt=attempt + 1,
                     reason=str(val_exc),
-                    raw_len=len(choice.message.content) if isinstance(choice.message.content, str) else None,
+                    raw_len=len(content) if isinstance(content, str) else None,
                 )
                 save_failure(
                     call_id,

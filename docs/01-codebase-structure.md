@@ -57,7 +57,6 @@ OpenAI-Models-Assessment-App/
     ├── 04-execution-guide.md      # Local, Docker, live mode, troubleshooting
     ├── 05-testing-and-results.md  # Full 42-test catalog, verified results, scorecard
     ├── 06-docker-and-cicd.md      # Dockerfile & GitHub Actions pipeline details
-    ├── original-master-prompt.md  # Assessment master prompt
     ├── verification.txt           # Short verification summary
     └── evidence/
         ├── task-verification-report.md  # Latest harness report

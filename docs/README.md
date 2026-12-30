@@ -19,7 +19,6 @@ Complete technical documentation for **Model Lab — OpenAI Models Assessment Co
 
 | File | Description |
 | --- | --- |
-| [original-master-prompt.md](original-master-prompt.md) | Original Topic 13 master specification and context |
 | [verification.txt](verification.txt) | Concise summary of latest backend, frontend, evidence, and CI/CD checks |
 | [evidence/task-verification-report.md](evidence/task-verification-report.md) | Generated report from `python -m scripts.verify_tasks --mode mock` |
 | [evidence/guardrail-logs.jsonl](evidence/guardrail-logs.jsonl) | Structured JSON log excerpts proving retry, timeout, hop cap, budget rejection, and output quarantine |

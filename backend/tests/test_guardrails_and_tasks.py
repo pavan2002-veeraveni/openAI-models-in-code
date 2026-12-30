@@ -10,11 +10,10 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-from openai import APITimeoutError, AuthenticationError
-
 from app import core
 from app import main as app_main
+from fastapi.testclient import TestClient
+from openai import APITimeoutError, AuthenticationError
 
 
 @pytest.fixture()
@@ -50,17 +49,16 @@ def test_retry_exhaustion_logs_hop_limit_and_persists_failure(isolated_store, ca
         raise APITimeoutError(request=None)
 
     sleeps: list[float] = []
-    with caplog.at_level("WARNING", logger="assessment"):
-        with pytest.raises(APITimeoutError):
-            core.complete(
-                [{"role": "user", "content": "trigger timeout"}],
-                "gpt-4o-mini",
-                "task1",
-                call=always_timeout,
-                sleep=sleeps.append,
-                db_path=db,
-                ledger_path=ledger,
-            )
+    with caplog.at_level("WARNING", logger="assessment"), pytest.raises(APITimeoutError):
+        core.complete(
+            [{"role": "user", "content": "trigger timeout"}],
+            "gpt-4o-mini",
+            "task1",
+            call=always_timeout,
+            sleep=sleeps.append,
+            db_path=db,
+            ledger_path=ledger,
+        )
 
     assert attempts == core.MAX_ATTEMPTS
     assert len(sleeps) == core.MAX_ATTEMPTS - 1
@@ -118,17 +116,16 @@ def test_invalid_env_timeout_and_attempts_rejected(monkeypatch):
 
 def test_budget_rejection_logs_and_persists_rejected_record(isolated_store, caplog):
     db, ledger = isolated_store
-    with caplog.at_level("WARNING", logger="assessment"):
-        with pytest.raises(ValueError, match="Budget rejection"):
-            core.complete(
-                [{"role": "user", "content": "a" * core.MAX_INPUT_CHARS}],
-                "gpt-4o-mini",
-                "task1",
-                max_tokens=1200,
-                call=lambda **kw: _ok_response(),
-                db_path=db,
-                ledger_path=ledger,
-            )
+    with caplog.at_level("WARNING", logger="assessment"), pytest.raises(ValueError, match="Budget rejection"):
+        core.complete(
+            [{"role": "user", "content": "a" * core.MAX_INPUT_CHARS}],
+            "gpt-4o-mini",
+            "task1",
+            max_tokens=1200,
+            call=lambda **kw: _ok_response(),
+            db_path=db,
+            ledger_path=ledger,
+        )
 
     assert any('"event":"budget_rejected"' in rec.message for rec in caplog.records)
     rec = core.list_calls(db_path=db)[0]

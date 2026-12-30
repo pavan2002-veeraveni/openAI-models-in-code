@@ -11,7 +11,12 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    PlainTextResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from openai import APITimeoutError, AsyncOpenAI
 from pydantic import BaseModel, Field
@@ -19,6 +24,7 @@ from pydantic import BaseModel, Field
 from . import core
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("assessment.api")
 
 app = FastAPI(title="OpenAI Models Assessment Console", version="1.1.0")
 _cors_origins = [
@@ -188,7 +194,7 @@ def complete(req: RunRequest):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except Exception as exc:
-        logging.exception("model_call_failed")
+        log.exception("model_call_failed")
         raise HTTPException(502, f"Model call failed ({type(exc).__name__}). Check backend logs for the request trace.") from exc
 
 
@@ -440,7 +446,7 @@ async def stream(req: RunRequest):
                     prompt_chars=len(req.prompt),
                 )
             except Exception:
-                logging.exception("cancelled_stream_persistence_error id=%s", call_id)
+                log.exception("cancelled_stream_persistence_error id=%s", call_id)
             raise
         except ValueError as exc:
             duration_ms = int((time.monotonic() - started) * 1000)
@@ -462,7 +468,7 @@ async def stream(req: RunRequest):
                     prompt_chars=len(req.prompt),
                 )
             except Exception:
-                logging.exception("quarantined_stream_persistence_error id=%s", call_id)
+                log.exception("quarantined_stream_persistence_error id=%s", call_id)
             yield f"data: {json.dumps({'type': 'error', 'id': call_id, 'category': 'ValidationError', 'message': str(exc)})}\n\n"
         except Exception as exc:
             duration_ms = int((time.monotonic() - started) * 1000)
@@ -492,7 +498,7 @@ async def stream(req: RunRequest):
                     prompt_chars=len(req.prompt),
                 )
             except Exception:
-                logging.exception("failed_stream_persistence_error id=%s", call_id)
+                log.exception("failed_stream_persistence_error id=%s", call_id)
             safe_msg = str(exc) if category == "ConfigurationError" else f"Stream failed ({category})."
             yield f"data: {json.dumps({'type': 'error', 'id': call_id, 'category': category, 'message': safe_msg})}\n\n"
         finally:
