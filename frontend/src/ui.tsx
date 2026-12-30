@@ -1,7 +1,7 @@
 import { type ChangeEvent, type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { Activity, ArrowUpRight, BookOpen, Check, CircleDollarSign, Download, FlaskConical, Gauge, Layers3, Play, Radio, RefreshCw, ShieldCheck, Sparkles, Square, Zap } from 'lucide-react';
 
-const API = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/+$/, '');
+const API = (import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/+$/, '');
 
 type Tab = 'Playground' | 'Parameters' | 'Streaming' | 'Usage ledger' | 'Model policy';
 type ModelRoute = 'auto' | 'mini' | 'frontier';

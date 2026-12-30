@@ -48,8 +48,9 @@ PRICING_UNIT = "per_1M_tokens"
 # Optional override via OPENAI_PRICING_JSON='{"gpt-4o-mini":[0.15,0.60]}'.
 PRICE_PER_MILLION: dict[str, tuple[float, float]] = {}
 
-DB_PATH = Path(os.getenv("ASSESSMENT_DB", "data/assessment.sqlite3"))
-LEDGER_PATH = Path(os.getenv("ASSESSMENT_LEDGER", "data/usage.jsonl"))
+_DEFAULT_DATA_DIR = Path("/tmp/model-lab-data") if os.getenv("VERCEL") else Path("data")
+DB_PATH = Path(os.getenv("ASSESSMENT_DB", str(_DEFAULT_DATA_DIR / "assessment.sqlite3")))
+LEDGER_PATH = Path(os.getenv("ASSESSMENT_LEDGER", str(_DEFAULT_DATA_DIR / "usage.jsonl")))
 
 HARD_MARKERS = ("architecture", "compare", "debug", "design", "analyze", "complex", "multi-step", "similarity", "difference", "tradeoff", "trade-off")
 HARD_TASK_TYPES = {"compare", "reason", "debug", "design", "architecture", "analyze"}
