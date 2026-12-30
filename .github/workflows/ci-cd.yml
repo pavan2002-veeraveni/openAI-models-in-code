@@ -1,0 +1,303 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "22"
+
+jobs:
+  secret-hygiene:
+    name: Secret hygiene check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env files are committed
+        shell: bash
+        run: |
+          tracked_env=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.example$' || true)
+          if [ -n "$tracked_env" ]; then
+            echo "::error::Tracked environment file(s) found:"
+            echo "$tracked_env"
+            exit 1
+          fi
+
+      - name: Scan tracked files for OpenAI API key patterns
+        shell: bash
+        run: |
+          if git grep -nE 'sk-[A-Za-z0-9_-]{20,}' -- ':!.github/workflows/ci-cd.yml'; then
+            echo "::error::Potential OpenAI API key detected in tracked files."
+            exit 1
+          fi
+          echo "Secret hygiene check passed."
+
+  backend-test:
+    name: Backend compile & pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      ASSESSMENT_DB: ${{ runner.temp }}/assessment.sqlite3
+      ASSESSMENT_LEDGER: ${{ runner.temp }}/usage.jsonl
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Compile backend modules
+        run: python -m compileall -q app tests
+
+      - name: Run pytest suite (mocked, no live API calls)
+        run: python -m pytest -v
+
+  frontend-build:
+    name: Frontend type-check & Vite build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check and build production bundle
+        env:
+          VITE_API_URL: ""
+        run: npm run build
+
+      - name: Upload frontend dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  docker-build-and-deploy:
+    name: Docker build, smoke test & GHCR publish
+    needs: [secret-hygiene, backend-test, frontend-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Derive lowercase GHCR image name
+        id: image
+        shell: bash
+        run: |
+          repo_lc=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "name=${{ env.REGISTRY }}/${repo_lc}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract Docker metadata (tags & OCI labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build Docker image for smoke testing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: model-lab:smoke
+          build-args: |
+            VITE_API_URL=
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run container smoke test (offline/mock mode + SPA + API)
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name model-lab-smoke \
+            -p 127.0.0.1:8000:8000 \
+            -e OPENAI_API_KEY= \
+            model-lab:smoke
+
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::group::Container logs on failure"
+              docker logs model-lab-smoke || true
+              echo "::endgroup::"
+            fi
+            docker rm -f model-lab-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          echo "Waiting for /api/health..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::Container failed to become healthy in time."
+              exit 1
+            fi
+            sleep 1
+          done
+
+          python3 - <<'PY'
+          import json
+          import urllib.error
+          import urllib.request
+
+          base = "http://127.0.0.1:8000"
+
+          def get(path):
+              with urllib.request.urlopen(base + path, timeout=5) as r:
+                  return r.status, r.read().decode("utf-8")
+
+          def post(path, payload):
+              data = json.dumps(payload).encode("utf-8")
+              req = urllib.request.Request(
+                  base + path,
+                  data=data,
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=10) as r:
+                      return r.status, r.read().decode("utf-8")
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode("utf-8")
+
+          status, health_raw = get("/api/health")
+          health = json.loads(health_raw)
+          assert status == 200 and health["status"] == "ok", health
+          assert health["mock_mode_available"] is True, health
+          assert health["api_key_configured"] is False, health
+
+          status, html = get("/")
+          assert status == 200 and "Model Lab" in html, f"SPA check failed: {status}"
+
+          status, comp_raw = post("/api/complete", {"prompt": "Explain retries", "mock": True})
+          comp = json.loads(comp_raw)
+          assert status == 200 and "Mock mode response" in comp["text"], comp
+
+          status, live_raw = post("/api/complete", {"prompt": "Explain retries", "mock": False})
+          assert status == 503 and "OPENAI_API_KEY is not configured" in live_raw, (status, live_raw)
+
+          status, exp_raw = post("/api/experiment", {"prompt": "ignored", "mock": True})
+          exp = json.loads(exp_raw)
+          assert status == 200 and len(exp["results"]) == 10, exp
+
+          status, stream_raw = post("/api/stream", {"prompt": "hello stream", "mock": True})
+          assert status == 200 and '"type": "chunk"' in stream_raw and '"type": "done"' in stream_raw, stream_raw
+
+          status, calls_raw = get("/api/calls")
+          calls = json.loads(calls_raw)
+          assert status == 200 and len(calls["calls"]) >= 11, len(calls["calls"])
+
+          status, sum_raw = get("/api/ledger/summary")
+          summary = json.loads(sum_raw)
+          assert status == 200 and summary["total_calls"] >= 11, summary
+
+          status, export_raw = get("/api/ledger/export")
+          assert status == 200 and len(export_raw.strip().splitlines()) >= 11
+
+          status, pol_raw = post("/api/policy/evaluate", {"temperature": 0.2, "top_p": 1.0, "max_tokens": 200, "mock": True})
+          pol = json.loads(pol_raw)
+          assert status == 200 and len(pol["strategies"]) == 3, pol
+          auto_row = next(s for s in pol["strategies"] if s["strategy"] == "auto")
+          assert auto_row["mini_calls"] >= 1 and auto_row["frontier_calls"] >= 1, auto_row
+
+          status, ev_raw = get("/api/status/evidence")
+          ev = json.loads(ev_raw)
+          assert status == 200 and ev["guardrails"]["max_attempts"] == 3, ev
+
+          print("All container smoke checks passed.")
+          PY
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish image to GHCR
+        id: push
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_API_URL=
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Write deployment summary
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          {
+            echo "### Published Container Image"
+            echo ""
+            echo "- **Image:** \`${{ steps.image.outputs.name }}\`"
+            echo "- **Digest:** \`${{ steps.push.outputs.digest }}\`"
+            echo "- **Tags:**"
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,36 @@
+# Version control and CI
+.git
+.github
+.vscode
+
+# Secrets and local runtime state
+.env
+.env.*
+backend/.env
+backend/.env.*
+backend/data/
+frontend/.env
+frontend/.env.*
+
+# Python virtualenvs and caches
+backend/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# Node modules and build outputs
+frontend/node_modules/
+frontend/dist/
+
+# Docs and container metadata
+docs/
+README.md
+Dockerfile
+.dockerignore
+
+# OS / editor / logs
+.DS_Store
+Thumbs.db
+*.log

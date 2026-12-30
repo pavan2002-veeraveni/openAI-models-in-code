@@ -1,0 +1,19 @@
+Backend verification
+Command: backend\.venv\Scripts\python.exe -m compileall -q app tests scripts
+Command: backend\.venv\Scripts\python.exe -m pytest -v
+Result: 45 passed, 1 warning (StarletteDeprecationWarning for httpx/httpx2)
+
+Task & guardrail evidence harness (simulated/mock mode)
+Command: backend\.venv\Scripts\python.exe -m scripts.verify_tasks --mode mock
+Per-task flags: --task 1 | 2 | 3 | 4 | 5 | guardrails | all
+Result: Exited 0; generated docs/evidence/task-verification-report.md and docs/evidence/guardrail-logs.jsonl (11 structured events, real SSE 10 chunks + cancel persisted, 0 secret-hygiene findings).
+
+Frontend verification
+Command: npm run build
+Result: tsc -b && vite build passed in 2.39s (zero `any` types in frontend/src/ui.tsx).
+
+CI/CD workflow YAML check
+File: .github/workflows/ci-cd.yml
+Jobs: secret-hygiene, backend-test, frontend-build, docker-build-and-deploy
+
+All automated tests use mocks and do not call OpenAI. No live OpenAI API credentials were available in this environment.
