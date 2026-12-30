@@ -54,9 +54,6 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    env:
-      ASSESSMENT_DB: ${{ runner.temp }}/assessment.sqlite3
-      ASSESSMENT_LEDGER: ${{ runner.temp }}/usage.jsonl
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -77,6 +74,9 @@ jobs:
         run: python -m compileall -q app tests
 
       - name: Run pytest suite (mocked, no live API calls)
+        env:
+          ASSESSMENT_DB: ${{ runner.temp }}/assessment.sqlite3
+          ASSESSMENT_LEDGER: ${{ runner.temp }}/usage.jsonl
         run: python -m pytest -v
 
   frontend-build:
