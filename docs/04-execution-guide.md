@@ -83,7 +83,7 @@ Open http://localhost:5173.
 ## Run Tests & Generate Evidence Artifacts
 
 ```powershell
-# Backend compile + full pytest suite (42 tests, offline/mocked)
+# Backend compile + full pytest suite (45 tests, offline/mocked)
 cd OpenAI-Models-Assessment-App\backend
 .\.venv\Scripts\python.exe -m compileall -q app tests scripts
 .\.venv\Scripts\python.exe -m pytest -v

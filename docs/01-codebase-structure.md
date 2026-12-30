@@ -55,7 +55,7 @@ OpenAI-Models-Assessment-App/
     ├── 02-system-design.md        # Architecture, diagrams, DB/JSONL schemas, API contracts
     ├── 03-implementation.md       # Tasks 1–5, guardrails, UI, env vars
     ├── 04-execution-guide.md      # Local, Docker, live mode, troubleshooting
-    ├── 05-testing-and-results.md  # Full 42-test catalog, verified results, scorecard
+    ├── 05-testing-and-results.md  # Full 45-test catalog, verified results, scorecard
     ├── 06-docker-and-cicd.md      # Dockerfile & GitHub Actions pipeline details
     ├── verification.txt           # Short verification summary
     └── evidence/

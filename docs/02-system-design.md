@@ -93,6 +93,7 @@ flowchart TD
 | `GET` | `/api/status/evidence` | Active model IDs, guardrail limits, pricing catalog, ledger summary | — | `200` |
 | `POST` | `/api/complete` | Single completion (mock or live) | `RunRequest` | `200`, `422`, `429`, `502`, `503` |
 | `POST` | `/api/experiment` | Run fixed 10-prompt experiment + summary + quality checks | `ExperimentRequest` | `200`, `422`, `429` |
+| `POST` | `/api/experiment/sweep` | Run 4-config parameter sweep (`baseline`, `low-temp`, `high-temp`, `tight-max-tokens`) | `PolicyEvalRequest` | `200`, `422`, `429` |
 | `POST` | `/api/policy/evaluate` | Compare `mini`, `frontier`, and `auto` on the 10-prompt set | `PolicyEvalRequest` | `200`, `422`, `429` |
 | `POST` | `/api/stream` | SSE token-by-token streaming with cancel & usage capture | `RunRequest` | `200` (SSE), `422`, `429` |
 

@@ -12,7 +12,7 @@
 
 ---
 
-## Full Automated Test Catalog (42 Tests)
+## Full Automated Test Catalog (45 Tests)
 
 ### Baseline Suite (`test_api.py` — 4 tests, `test_core.py` — 6 tests)
 | File | Test | Covers |
@@ -28,7 +28,7 @@
 | `test_core.py` | `test_db_and_jsonl_ledger` | SQLite + JSONL persistence, `estimated_cost: null` |
 | `test_core.py` | `test_parameter_prompt_set_has_ten` | 10 unique fixed prompt IDs |
 
-### Comprehensive QA Suite (`test_guardrails_and_tasks.py` — 32 tests)
+### Comprehensive QA Suite (`test_guardrails_and_tasks.py` — 35 tests)
 | Area | Tests |
 | --- | --- |
 | **Task 1 — Client Wrapper** | `test_retry_exhaustion_logs_hop_limit_and_persists_failure`, `test_non_retryable_auth_error_fails_fast_without_retry`, `test_invalid_env_timeout_and_attempts_rejected`, `test_budget_rejection_logs_and_persists_rejected_record` |
@@ -36,7 +36,7 @@
 | **Task 3 — Streaming** | `test_stream_pre_flight_budget_rejection_returns_422`, `test_stream_missing_key_emits_structured_error_and_persists`, `test_stream_live_handles_usage_only_chunk_and_closes_client`, `test_stream_empty_output_is_quarantined`, `test_stream_cancellation_persists_cancelled_status`, `test_stream_chunk_cap_enforced` |
 | **Task 4 — Usage Ledger** | `test_pricing_catalog_known_vs_unknown_cost`, `test_invalid_pricing_json_rejected`, `test_concurrent_jsonl_writes_are_valid_and_complete`, `test_secret_redaction_in_events_and_ledger`, `test_legacy_sqlite_schema_auto_migrates`, `test_ledger_summary_and_export_endpoints`, `test_unwritable_ledger_path_raises_error` |
 | **Task 5 — Model Policy** | `test_policy_word_boundary_and_length_threshold`, `test_policy_invalid_override_and_empty_prompt_rejected`, `test_policy_evaluate_endpoint_returns_comparative_table` |
-| **Cross-Cutting Guardrails** | `test_output_quarantine_for_empty_and_oversized`, `test_structured_json_output_validation`, `test_rate_limiter_enforces_429`, `test_secret_hygiene_repo_scan_and_gitignore`, `test_spa_missing_api_returns_404_and_traversal_blocked` |
+| **Cross-Cutting Guardrails** | `test_output_quarantine_for_empty_and_oversized`, `test_empty_choices_response_is_quarantined`, `test_stream_timeout_logs_model_timeout_event`, `test_experiment_sweep_endpoint_compares_four_configs`, `test_structured_json_output_validation`, `test_rate_limiter_enforces_429`, `test_secret_hygiene_repo_scan_and_gitignore`, `test_spa_missing_api_returns_404_and_traversal_blocked` |
 
 ---
 
@@ -45,7 +45,7 @@
 ### 1. Backend Compile & Pytest
 ```text
 Command: backend\.venv\Scripts\python.exe -m pytest -v
-Result:  42 passed, 1 warning (StarletteDeprecationWarning for httpx/httpx2) in 9.37s
+Result:  45 passed, 1 warning (StarletteDeprecationWarning for httpx/httpx2)
 ```
 
 ### 2. Frontend Build

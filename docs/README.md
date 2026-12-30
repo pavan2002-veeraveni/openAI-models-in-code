@@ -12,7 +12,7 @@ Complete technical documentation for **Model Lab — OpenAI Models Assessment Co
 | [02-system-design.md](02-system-design.md) | Architecture & workflow diagrams, API contracts, SQLite/JSONL schemas, and security design |
 | [03-implementation.md](03-implementation.md) | Implementation details for Tasks 1–5, all 6 guardrails, frontend console, and configuration env vars |
 | [04-execution-guide.md](04-execution-guide.md) | Run commands for local development, Docker container (`http://localhost:8013`), live API mode, and troubleshooting |
-| [05-testing-and-results.md](05-testing-and-results.md) | Test strategy, full catalog of all 42 pytest tests, verified outputs, guardrail logs, and Topic 13 scorecard |
+| [05-testing-and-results.md](05-testing-and-results.md) | Test strategy, full catalog of all 45 pytest tests, verified outputs, guardrail logs, and Topic 13 scorecard |
 | [06-docker-and-cicd.md](06-docker-and-cicd.md) | Multi-stage Dockerfile architecture, `.dockerignore`, and single GitHub Actions CI/CD workflow |
 
 ## Existing Artifacts & Evidence
